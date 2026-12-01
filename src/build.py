@@ -174,7 +174,7 @@ def layout(key, title, desc, body, crumbs=None, ld=None, home=False, og_img='img
     nav = ''.join('<a href="%s">%s</a>' % (href(key, n[0], n[2] if len(n) > 2 else ''), n[1]) for n in navs)
     foot_sys = ''.join('<a href="%s">%s</a>' % (href(key, 'katalog/' + s['slug']), s['name']) for s in C.SYSTEMS)
     foot_mod = ''.join('<a href="%s">Li L%s</a>' % (href(key, 'modeli/li-l' + m), m) for m in MOD)
-    foot_art = ''.join('<a href="%s">%s</a>' % (href(key, 'poleznoe/' + a['slug']), e(a['title'])) for a in C.ARTICLES)
+    foot_art = ''.join('<a href="%s">%s</a>' % (href(key, 'poleznoe/' + a['slug']), e(a['title'])) for a in C.ARTICLES if a.get('footer', True))
     fab = '<a class="fab" id="fab" href="%s" target="_blank" rel="noopener" aria-label="Написать в WhatsApp">%s</a>' % (wa('Здравствуйте! Пишу с сайта Lixiangshop.kz.'), ICON_WA)
     intro = '' if not home else '''<div id="intro" aria-hidden="true"><div class="stage">
 <div class="bloom"></div><div class="streak"></div><div class="beam g2"></div><div class="beam g1"></div><div class="beam core"></div><div class="beam refl"></div>
@@ -576,14 +576,25 @@ for a in C.ARTICLES:
         elif t == 'h2': out += '<h2>' + e(v) + '</h2>'
         elif t == 'ul': out += '<ul class="sym">' + ''.join('<li>' + links_md(k, x) + '</li>' for x in v) + '</ul>'
         elif t == 'table': out += '<table class="spec"><tbody>' + ''.join('<tr><th>%s</th><td>%s</td></tr>' % (e(x), e(y)) for x, y in v) + '</tbody></table>'
+        elif t == 'parts_table':
+            out += '<table class="spec"><tbody>'
+            for row, note in v:
+                _, name, _, part_number = DATA[row]
+                out += f'<tr><th scope="row"><a href="{href(k, pkey(row))}">{e(name)}</a><br><code>{e(part_number)}</code></th><td>{e(note)}</td></tr>'
+            out += '</tbody></table>'
+        elif t == 'article':
+            out += f'<p><a href="{href(k, "poleznoe/" + v)}">{e(ART[v]["title"])}</a></p>'
     faqh = ''
     if a.get('faq'): faqh = '<h2>Вопросы</h2><div class="faq">' + ''.join(f'<details><summary>{e(q)}</summary><p>{e(ans)}</p></details>' for q, ans in a['faq']) + '</div>'
-    body = f'''<article><section class="band">{band_pic(k, a['img'], e(a['title']))}<div class="copy wrap"><h1>{e(a['title'])}</h1></div></section>
-<section class="wrap art"><p class="upd">Обновлено {UPD_RU}</p>{out}{art_parts(k, a)}{faqh}</section></article>{cta(k)}'''
+    date_label = f"Опубликовано {a['date_label']}" if a.get('date_label') else f"Обновлено {UPD_RU}"
+    published = a.get('date', '2026-11-01')
+    body = f'''<article><section class="band">{band_pic(k, a['img'], e(a.get('img_alt', a['title'])))}<div class="copy wrap"><h1>{e(a['title'])}</h1></div></section>
+<section class="wrap art"><p class="upd">{e(date_label)}</p>{out}{art_parts(k, a)}{faqh}</section></article>{cta(k)}'''
     ld = [{"@context": "https://schema.org", "@type": "Article", "headline": a['title'], "description": a['desc'], "inLanguage": "ru",
-           "image": DOMAIN + '/img/' + wide(a['img']) + '.webp', "publisher": {"@id": DOMAIN + "/#store"}, "author": {"@type": "Organization", "name": "Lixiangshop.kz", "url": DOMAIN + "/"}, "datePublished": a.get('date', "2026-11-01"), "dateModified": UPD, "mainEntityOfPage": canon(k)}]
+           "image": DOMAIN + '/img/' + wide(a['img']) + '.webp', "publisher": {"@id": DOMAIN + "/#store"}, "author": {"@type": "Organization", "name": "Lixiangshop.kz", "url": DOMAIN + "/"}, "datePublished": published, "dateModified": max(UPD, published), "mainEntityOfPage": canon(k)}]
     if a.get('faq'): ld.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": ans}} for q, ans in a['faq']]})
-    pages[k] = layout(k, (a['title'].replace(' Li', ' Li (Lixiang)', 1) if 'Lixiang' not in a['title'] else a['title']) + ' | Lixiangshop.kz', a['desc'], body, crumbs=[('poleznoe', 'Полезное'), (k, a['title'])], ld=ld, og_img='img/' + wide(a['img']) + '.webp')
+    title = a.get('seo_title') or (a['title'].replace(' Li', ' Li (Lixiang)', 1) if 'Lixiang' not in a['title'] else a['title'])
+    pages[k] = layout(k, title + ' | Lixiangshop.kz', a['desc'], body, crumbs=[('poleznoe', 'Полезное'), (k, a['title'])], ld=ld, og_img='img/' + wide(a['img']) + '.webp')
 
 # ---------- zamena
 k = 'zamena'
