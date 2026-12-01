@@ -131,7 +131,7 @@ SPRITE = '''<svg width="0" height="0" style="position:absolute" aria-hidden="tru
 STORE = {
   "@context": "https://schema.org", "@type": "AutoPartsStore", "@id": DOMAIN + "/#store",
   "name": "Lixiangshop.kz", "url": DOMAIN + "/", "telephone": "+77472194228",
-  "description": "Запчасти для Li L6, L7, L8, L9 в Алматы. Подбор по VIN, замена на подъёмнике в VibroTest.",
+  "description": "Независимый магазин запчастей для Li Auto (LiXiang) L6, L7, L8 и L9 в Алматы. Подбор по VIN, установка механических деталей в VibroTest.",
   "address": {"@type": "PostalAddress", "streetAddress": "ул. Аносова, 91", "addressLocality": "Алматы", "addressCountry": "KZ"},
   "areaServed": {"@type": "City", "name": "Алматы"}, "hasMap": GIS,
   "geo": {"@type": "GeoCoordinates", "latitude": 43.251485, "longitude": 76.884787},
@@ -265,6 +265,9 @@ k = 'index'
 body = f'''<section class="hero"><picture><source media="(min-width:760px)" srcset="{asset(k, 'img/hero-desktop.webp')}"><img src="{asset(k, 'img/hero-mobile.webp')}" alt="Li L9 ночью над Алматы" fetchpriority="high"></picture>
 <div class="copy wrap"><h1 class="rise">Запчасти для Li<span class="sr"> в Алматы</span></h1><p class="hl rise">Алматы · подбор по VIN · замена на месте</p>
 <div class="row2 rise" id="heroCta"><a class="btn pri" href="#vin">Подобрать по VIN</a><a class="btn sec" href="{href(k, 'katalog')}">Каталог</a></div></div></section>
+<section class="s wrap"><h2 class="h2">Магазин запчастей Li Auto в Алматы</h2>
+<p class="lede">Lixiangshop.kz — независимый магазин запчастей для Li Auto (LiXiang, «Лисян») по адресу Алматы, ул. Аносова, 91. В <a href="{href(k, 'katalog')}">каталоге</a> есть детали подвески, тормозов, рулевого управления и охлаждения для L6, L7, L8 и L9.</p>
+<p class="lede">Подберём деталь по VIN. Цену и наличие можно уточнить в <a href="{wa('Здравствуйте! Хочу уточнить цену и наличие запчасти для Li Auto.')}">WhatsApp</a> или по телефону <a href="tel:+77472194228">{PHONE}</a>. {HOURS}. Там же можно <a href="{href(k, 'zamena')}">установить механические детали в VibroTest</a>.</p></section>
 <section class="s wrap"><h2 class="h2">Модели</h2><div class="mods">{''.join(car(k, m) for m in MOD)}</div></section>
 <section class="s wrap"><div class="hrow"><h2 class="h2">Каталог</h2><a class="more-link" href="{href(k, 'katalog')}">Все детали {ICON_ARROW}</a></div><div class="tiles">{''.join(tile(k, s) for s in C.SYSTEMS)}</div></section>
 {symptoms(k)}
@@ -275,7 +278,7 @@ body = f'''<section class="hero"><picture><source media="(min-width:760px)" srcs
 <section class="s wrap split"><div class="addr">Аносова 91</div><div><div class="lines"><span>Независимый магазин запчастей Li</span><span>Алматы, {HOURS.lower()}<span class="ostat" data-open></span></span><a href="tel:+77472194228">{PHONE}</a><a href="https://www.instagram.com/lixiangshop.kz/" target="_blank" rel="noopener">@lixiangshop.kz</a></div>
 <div class="row2 left"><a class="btn pri" href="{wa('Здравствуйте! Пишу с сайта Lixiangshop.kz.')}" target="_blank" rel="noopener">WhatsApp</a><a class="btn sec" href="{href(k, 'kontakty', '#kak-nayti')}">Как добраться</a></div>
 {near(C2.SITES, h='h3')}</div></section>'''
-pages[k] = layout(k, 'Запчасти для Li (Lixiang) L6, L7, L8, L9 в Алматы | Lixiangshop.kz',
+pages[k] = layout(k, 'Запчасти Li Auto в Алматы для L6, L7, L8 и L9 | Lixiangshop.kz',
     'Запчасти для Li Auto L6, L7, L8, L9 в Алматы: подвеска, тормоза, охлаждение, рулевое. Подбор по VIN, проверка и замена на VibroTest, Аносова 91.',
     body, ld=[STORE, {"@context": "https://schema.org", "@type": "WebSite", "name": "Lixiangshop.kz", "url": DOMAIN + "/", "inLanguage": "ru"}], home=True)
 
@@ -287,7 +290,7 @@ for s in C.SYSTEMS:
     npos = sum(len(p['rows']) for p in C.PARTS if p['sys'] == s['slug'])
     groups += f'<details class="grp"><summary><span>{e(s["name"])}</span><small>{npos} {plural(npos, "позиция", "позиции", "позиций")}</small></summary><ul class="plist">{items}</ul><a class="more-link gl" href="{href(k, "katalog/" + s["slug"])}">Весь раздел {ICON_ARROW}</a></details>'
 search_data = [[DATA[r][1], DATA[r][3], DATA[r][2], p['slug'] + '/' + pslug(r), p['name']] for p in C.PARTS for r in p['rows']]
-body = f'''<section class="ph wrap"><h1>Каталог запчастей Li</h1><p class="lede">{NPOS} позиций для L6, L7, L8 и L9. Подбор по VIN, замена на месте в Алматы.</p>
+body = f'''<section class="ph wrap"><h1>Каталог запчастей Li Auto</h1><p class="lede">{NPOS} {plural(NPOS, 'позиция', 'позиции', 'позиций')} для Li Auto L6, L7, L8 и L9. Выберите модель или найдите деталь по названию или номеру OEM. Подбор по VIN в магазине Lixiangshop.kz, <a href="{href(k, 'kontakty', '#kak-nayti')}">Алматы, ул. Аносова, 91</a>.</p>
 <div class="myli" data-myli></div><p class="fit" id="fit" data-scope="catalog"></p>
 <input class="search" id="q" type="search" placeholder="Деталь или номер" aria-label="Поиск по каталогу" autocomplete="off"><ul class="list" id="results" hidden></ul></section>
 <section class="s wrap" style="padding-top:40px"><div class="tiles">{''.join(tile(k, s) for s in C.SYSTEMS)}</div></section>
@@ -296,7 +299,7 @@ body = f'''<section class="ph wrap"><h1>Каталог запчастей Li</h1
 <section class="s wrap"><h2 class="h2">Все детали</h2><div class="groups">{groups}</div></section>
 {cta(k)}
 <script>window.SEARCH={json.dumps(search_data, ensure_ascii=False)};</script>'''
-pages[k] = layout(k, 'Каталог запчастей Li (Lixiang) L6, L7, L8, L9 в Алматы | Lixiangshop.kz',
+pages[k] = layout(k, 'Каталог запчастей Li Auto L6, L7, L8 и L9 в Алматы | Lixiangshop.kz',
     f'Каталог: {NPOS} запчастей для Li Auto L6, L7, L8, L9. Подвеска, тормоза, охлаждение, рулевое, приводы, двигатель, фильтры. Алматы, Аносова 91.',
     body, crumbs=[('katalog', 'Каталог')])
 
@@ -678,7 +681,7 @@ shutil.copytree(os.path.join(HERE, 'img-base'), os.path.join(OUT, 'img'))
 if os.path.isdir(os.path.join(HERE, 'pimg')): shutil.copytree(os.path.join(HERE, 'pimg'), os.path.join(OUT, 'img', 'p'))
 for f in glob.glob(os.path.join(HERE, 'img-parts', '*.webp')) + glob.glob(os.path.join(HERE, 'img-cars', '*.webp')) + glob.glob(os.path.join(HERE, 'photos', '*.webp')): shutil.copy(f, os.path.join(OUT, 'img'))
 if MODE == 'deploy':
-    open(os.path.join(OUT, 'sitemap.xml'), 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join('<url><loc>%s</loc><lastmod>%s</lastmod></url>\n' % (canon(k), UPD) for k in pages) + '</urlset>\n')
+    open(os.path.join(OUT, 'sitemap.xml'), 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join('<url><loc>%s</loc></url>\n' % canon(k) for k in pages) + '</urlset>\n')
     open(os.path.join(OUT, '.htaccess'), 'w').write('ErrorDocument 404 /404.html\nDirectoryIndex index.html\nAddType application/manifest+json .webmanifest\nAddType font/woff2 .woff2\n<IfModule mod_headers.c>\n  <FilesMatch "\\.(webp|png|jpg|ico|woff2)$">\n    Header set Cache-Control "public, max-age=604800"\n  </FilesMatch>\n</IfModule>\n')
     open(os.path.join(OUT, 'e864aec0b98bbd3f6b2ffc80e169086f.txt'), 'w').write('e864aec0b98bbd3f6b2ffc80e169086f')  # IndexNow key (Bing, Yandex): tools/indexnow.py
     open(os.path.join(OUT, 'robots.txt'), 'w').write('User-agent: *\nAllow: /\n\n# AI search and assistants: allowed, the site wants to be cited\nUser-agent: GPTBot\nUser-agent: OAI-SearchBot\nUser-agent: ChatGPT-User\nUser-agent: ClaudeBot\nUser-agent: Claude-SearchBot\nUser-agent: Claude-User\nUser-agent: PerplexityBot\nUser-agent: Perplexity-User\nUser-agent: Google-Extended\nUser-agent: Applebot-Extended\nAllow: /\n\nSitemap: %s/sitemap.xml\n' % DOMAIN)
