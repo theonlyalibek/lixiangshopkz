@@ -271,6 +271,7 @@ body.typing .fab{opacity:0;pointer-events:none}
 #results small{color:var(--t3);font-size:13px}
 #results code{font:400 12px var(--mono);color:var(--t2)}
 .empty{padding:24px 0;color:var(--t3)}
+#results .empty a{display:inline-flex;margin-top:12px;padding:0 16px;border-bottom:0}
 
 /* my Li */
 .myli{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px;font-size:13px;line-height:20px;color:var(--t3)}

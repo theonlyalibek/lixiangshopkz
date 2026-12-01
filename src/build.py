@@ -91,7 +91,8 @@ def href(cur, key, frag=''):
         return ('/' if key == 'index' else '/' + key + '/') + frag
     return '../' * depth(cur) + ('index' if key == 'index' else key) + '.html' + frag
 import hashlib as _h
-VER = _h.md5(open(os.path.join(HERE, 'site.css'), 'rb').read() + open(os.path.join(HERE, 'site.js'), 'rb').read()).hexdigest()[:8]
+VER = _h.md5(b''.join(open(os.path.join(HERE, name), 'rb').read().replace(b'\r\n', b'\n')
+                     for name in ('site.css', 'site.js'))).hexdigest()[:8]
 def asset(cur, path):
     return ('/' if MODE == 'deploy' else '../' * depth(cur)) + path + ('?v=' + VER if path.endswith(('site.css', 'site.js')) else '')
 def canon(key): return DOMAIN + ('/' if key == 'index' else '/' + key + '/')
@@ -292,7 +293,7 @@ for s in C.SYSTEMS:
 search_data = [[DATA[r][1], DATA[r][3], DATA[r][2], p['slug'] + '/' + pslug(r), p['name']] for p in C.PARTS for r in p['rows']]
 body = f'''<section class="ph wrap"><h1>Каталог запчастей Li Auto</h1><p class="lede">{NPOS} {plural(NPOS, 'позиция', 'позиции', 'позиций')} для Li Auto L6, L7, L8 и L9. Выберите модель или найдите деталь по названию или номеру OEM. Подбор по VIN в магазине Lixiangshop.kz, <a href="{href(k, 'kontakty', '#kak-nayti')}">Алматы, ул. Аносова, 91</a>.</p>
 <div class="myli" data-myli></div><p class="fit" id="fit" data-scope="catalog"></p>
-<input class="search" id="q" type="search" placeholder="Деталь или номер" aria-label="Поиск по каталогу" autocomplete="off"><ul class="list" id="results" hidden></ul></section>
+<input class="search" id="q" type="search" placeholder="Деталь, модель или артикул" aria-label="Поиск по каталогу" autocomplete="off"><ul class="list" id="results" hidden></ul></section>
 <section class="s wrap" style="padding-top:40px"><div class="tiles">{''.join(tile(k, s) for s in C.SYSTEMS)}</div></section>
 {symptoms(k)}
 <section class="s wrap" id="modeli"><h2 class="h2">По модели</h2><div class="mods">{''.join(car(k, m) for m in MOD)}</div></section>

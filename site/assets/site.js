@@ -58,14 +58,36 @@ if(q&&window.SEARCH){
   var base=location.pathname.indexOf('.html')>-1?'zapchasti/':'/zapchasti/';
   var suffix=location.pathname.indexOf('.html')>-1?'.html':'/';
   var esc=function(s){return s.replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+  function searchWords(value){
+    return value.toLowerCase().replace(/ё/g,'е').replace(/[^a-zа-я0-9]+/g,' ').trim();
+  }
+  function searchNumber(value){
+    return searchWords(value).replace(/ /g,'');
+  }
+  var searchItems=window.SEARCH.map(function(row){
+    return {row:row,words:searchWords(row[0]+' '+row[4]),number:searchNumber(row[1]||'')};
+  });
   q.addEventListener('input',function(){
-    var t=q.value.trim().toLowerCase(),tn=t.replace(/[\s-]/g,'');
-    if(t.length<2){res.hidden=true;res.innerHTML='';return}
-    var hits=window.SEARCH.filter(function(r){return r[0].toLowerCase().indexOf(t)>-1||(tn&&r[1].toLowerCase().replace(/[\s-]/g,'').indexOf(tn)>-1)||r[4].toLowerCase().indexOf(t)>-1}).slice(0,30);
+    var query=q.value.trim(),fullNumber=searchNumber(query),models=[];
+    if(fullNumber.length<2){res.hidden=true;res.innerHTML='';return}
+    var partQuery=searchWords(query).replace(/(^| )(?:(?:li auto|li|lixiang|лисян) )?[lл] ?([6-9])(?= |$)/g,function(_,space,model){
+      models.push(model);
+      return space;
+    }).trim();
+    var words=partQuery.split(/ +/).filter(Boolean),partNumber=searchNumber(partQuery);
+    var exact=[],byNumber=[],byWords=[];
+    searchItems.forEach(function(item){
+      var row=item.row;
+      if(item.number===fullNumber){exact.push(row);return}
+      if(models.length&&!models.some(function(model){return (row[2]||'').includes(model)}))return;
+      if(partNumber.length>=2&&item.number.includes(partNumber)){byNumber.push(row);return}
+      if(words.every(function(word){return item.words.includes(word)}))byWords.push(row);
+    });
+    var hits=exact.concat(byNumber,byWords).slice(0,30);
     res.hidden=false;
     res.innerHTML=hits.length?hits.map(function(r){var ms=r[2]?r[2].split('').map(function(d){return 'L'+d}).join(', '):'по VIN';
       return '<li><a href="'+base+r[3]+suffix+'"><span>'+esc(r[0])+'</span><small>'+ms+'</small>'+(r[1]?'<code>'+esc(r[1])+'</code>':'')+'</a></li>'}).join('')
-      :'<li class="empty">Не нашли. Пришлите фото детали или VIN в WhatsApp.</li>';
+      :'<li class="empty">В каталоге ничего не нашлось. Пришлите VIN или фото детали.<br><a class="btn sec" href="'+wa('Здравствуйте! Помогите подобрать запчасть по VIN. Ищу: '+query.slice(0,160))+'" target="_blank" rel="noopener">Подобрать по VIN в WhatsApp</a></li>';
   });
 }
 /* my Li: remember the owner's model */
