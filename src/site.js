@@ -3,6 +3,12 @@ function goal(n){try{window.ym&&ym(114093598,'reachGoal',n)}catch(e){}}
 var $=function(s){return document.querySelector(s)};
 var WA=document.body.getAttribute('data-wa');
 function wa(t){return 'https://wa.me/'+WA+'?text='+encodeURIComponent(t)}
+function openWhatsapp(text, source){
+  var link=document.createElement('a');
+  link.href=wa(text);link.target='_blank';link.rel='noopener';
+  link.setAttribute('data-wa-goal',source);
+  document.body.appendChild(link);link.click();link.remove();
+}
 function store(k,v){try{if(v===undefined)return sessionStorage.getItem(k);sessionStorage.setItem(k,v)}catch(e){return null}}
 
 /* intro: home only, once per visit */
@@ -49,7 +55,7 @@ document.querySelectorAll('[data-waf]').forEach(function(f){
     if(v&&!/^[A-HJ-NPR-Z0-9]{17}$/.test(v)){err.textContent='В VIN 17 символов, сейчас '+v.length;vin.focus();return}
     if(!n&&!v){err.textContent='Напишите деталь или симптом, или добавьте VIN';need.focus();return}
     var t='Здравствуйте!'+(m?' Li L'+m.value+'.':'')+(n?' Нужно: '+n.replace(/[.\s]+$/,'')+'.':'')+(v?' VIN: '+v+'.':'');
-    var a=document.createElement('a');a.href=wa(t);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()});
+    openWhatsapp(t,'whatsapp_vin')});
 });
 
 /* catalog search */
@@ -87,7 +93,7 @@ if(q&&window.SEARCH){
     res.hidden=false;
     res.innerHTML=hits.length?hits.map(function(r){var ms=r[2]?r[2].split('').map(function(d){return 'L'+d}).join(', '):'по VIN';
       return '<li><a href="'+base+r[3]+suffix+'"><span>'+esc(r[0])+'</span><small>'+ms+'</small>'+(r[1]?'<code>'+esc(r[1])+'</code>':'')+'</a></li>'}).join('')
-      :'<li class="empty">В каталоге ничего не нашлось. Пришлите VIN или фото детали.<br><a class="btn sec" href="'+wa('Здравствуйте! Помогите подобрать запчасть по VIN. Ищу: '+query.slice(0,160))+'" target="_blank" rel="noopener">Подобрать по VIN в WhatsApp</a></li>';
+      :'<li class="empty">В каталоге ничего не нашлось. Пришлите VIN или фото детали.<br><a class="btn sec" href="'+wa('Здравствуйте! Помогите подобрать запчасть по VIN. Ищу: '+query.slice(0,160))+'" target="_blank" rel="noopener" data-wa-goal="whatsapp_vin">Подобрать по VIN в WhatsApp</a></li>';
   });
 }
 /* my Li: remember the owner's model */
@@ -207,6 +213,7 @@ if(q&&window.SEARCH){
   }
   function add(li){var id=+li.getAttribute('data-id');if(has(id))return;
     cart.push({id:id,n:li.getAttribute('data-n'),o:li.getAttribute('data-o'),l:li.getAttribute('data-l'),p:+li.getAttribute('data-p')||0,q:1});save(cart);render();
+    goal('cart_add');
     bar.classList.remove('pop');void bar.offsetWidth;bar.classList.add('pop')}
   document.querySelectorAll(ADD).forEach(function(a){
     a.removeAttribute('target');a.setAttribute('role','button');
@@ -231,11 +238,12 @@ if(q&&window.SEARCH){
     save(cart);render();if(!cart.length)close()});
   sh.querySelector('[data-clear]').addEventListener('click',function(){cart=[];save(cart);render();close()});
   vin.addEventListener('input',function(){var v=vin.value.toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/[OQ]/g,'0').replace(/I/g,'1').slice(0,17);if(vin.value!==v)vin.value=v;err.textContent=''});
-  sh.querySelector('[data-send]').addEventListener('click',function(){goal('cart_send');
+  sh.querySelector('[data-send]').addEventListener('click',function(){
+    if(!cart.length)return;
     var v=vin.value;if(v&&!/^[A-HJ-NPR-Z0-9]{17}$/.test(v)){err.textContent='В VIN 17 символов, сейчас '+v.length;vin.focus();return}
     var m=myli(),t='Здравствуйте! Хочу заказать:\n'+cart.map(function(x,i){return (i+1)+'. '+x.n+(x.o?' ('+x.o+')':'')+(x.l?', '+x.l:'')+(x.q>1?', '+x.q+' шт.':'')+(x.p?' — '+money(x.p*x.q).replace(/ | /g,' '):'')}).join('\n')+
       (sum()?'\nИтого по сайту: '+money(sum()).replace(/ | /g,' '):'')+(m?'\nМоя машина: Li L'+m+'.':'')+(v?'\nVIN: '+v:'')+'\nПодскажите цену и наличие?';
-    var a=document.createElement('a');a.href='https://wa.me/'+document.body.getAttribute('data-wa')+'?text='+encodeURIComponent(t);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()});
+    openWhatsapp(t,'cart_send')});
   var y0=null,dy=0;
   panel.addEventListener('touchstart',function(e){if(body.contains(e.target)&&body.scrollTop>0)return;if(e.target.closest('input,button'))return;y0=e.touches[0].clientY;dy=0},{passive:true});
   panel.addEventListener('touchmove',function(e){if(y0===null)return;dy=Math.max(0,e.touches[0].clientY-y0);if(dy>4){sh.classList.add('dragging');sh.style.setProperty('--drag',dy+'px')}},{passive:true});
@@ -243,4 +251,10 @@ if(q&&window.SEARCH){
   render();
 })();
 })();
-(function(){document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href*="wa.me"]');if(a)goal(a.hasAttribute('data-add')||a.classList.contains('pa')?'cart_add':'whatsapp')},true)})();
+(function(){document.addEventListener('click',function(e){
+  var link=e.target.closest&&e.target.closest('a[href^="https://wa.me/"]');
+  if(!link||link.matches('.prow .pa, [data-add]'))return;
+  goal('whatsapp');
+  var source=link.getAttribute('data-wa-goal');
+  if(source)goal(source);
+},true)})();

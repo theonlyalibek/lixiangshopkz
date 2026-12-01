@@ -383,14 +383,14 @@ for p in C.PARTS:
     fig = f'<figure class="pimg sm"><img src="{asset(k, "img/" + wide(pim) + ".webp")}" alt="{e(p["name"])}" loading="lazy"></figure>' if pim else ''
     askmsg = 'Здравствуйте! Нужно: ' + p['name'].lower() + ' для Li. VIN: '
     bym = ('<div class="chips" style="margin-top:16px">' + ''.join(f'<a href="{href(k, "modeli/li-l" + m + "/" + p["slug"])}">{e(p["short"])} Li L{m}</a>' for m in MOD if any(m in DATA[r][2] for r in p['rows'])) + '</div>') if p['slug'] in POPULAR else ''
-    bar = f'<div class="sbar"><a class="btn pri" href="{wa(askmsg)}" target="_blank" rel="noopener">{ICON_WA}Подобрать по VIN</a></div>'
+    bar = f'<div class="sbar"><a class="btn pri" href="{wa(askmsg)}" target="_blank" rel="noopener" data-wa-goal="whatsapp_vin">{ICON_WA}Подобрать по VIN</a></div>'
     ld = []
     if p['faq']:
         ld.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in p['faq']]})
     ld.append({"@context": "https://schema.org", "@type": "ItemList", "name": p['name'] + ' для Li', "itemListElement": [{"@type": "ListItem", "position": i + 1, "item": {"@type": "Product", "name": DATA[r][1] + ' для Li', **({"mpn": DATA[r][3]} if DATA[r][3] else {}), **({"offers": {"@type": "Offer", "price": PRICE[r], "priceCurrency": "KZT", "seller": {"@type": "Organization", "name": "Lixiangshop"}}} if PRICE[r] else {})}} for i, r in enumerate(p['rows'])]})
     body = f'''<section class="ph wrap"><h1>{e(p['name'])} для Li{(" " + mlabel(ms)) if ms else ""}</h1><div class="short"><p class="lbl">Коротко</p><p>{e(short)}</p></div>
 <div class="myli" data-myli></div><p class="fit" id="fit" data-scope="part"></p>
-<div class="btns dsk"><a class="btn pri" href="{wa(askmsg)}" target="_blank" rel="noopener">{ICON_WA}Подобрать по VIN</a></div></section>
+<div class="btns dsk"><a class="btn pri" href="{wa(askmsg)}" target="_blank" rel="noopener" data-wa-goal="whatsapp_vin">{ICON_WA}Подобрать по VIN</a></div></section>
 <section class="wrap art" style="padding-top:28px">
 {rows}
 {bym}<p class="pnote">{NOTE_PRICE}</p>
@@ -421,7 +421,10 @@ for p in C.PARTS:
         img = pimg(r) or ('img/' + wide(PIMG[p['slug']]) + '.webp' if PIMG.get(p['slug']) else None)
         sat = SATU[r]
         maker = dict(sat.get('attrs') or []).get('Производитель', '')
-        msg = f'Здравствуйте! Нужна деталь: {name}{" (" + oem + ")" if oem else ""}, {forli}. Подскажите цену?'
+        request = f'Здравствуйте! Нужна деталь: {name}{" (" + oem + ")" if oem else ""}, {forli}'
+        msg = request + '. Подскажите цену и наличие?'
+        inquiry = f'<a class="btn pri" href="{wa(msg)}" target="_blank" rel="noopener" data-wa-goal="whatsapp_product">{ICON_WA}Уточнить наличие и цену</a>'
+        install_msg = request + ', с заменой на VibroTest. Подскажите наличие, цену детали и работы и когда можно приехать?'
         data = f'data-m="{rm}" data-id="{r}" data-n="{e(name)}" data-o="{e(oem or "")}" data-l="{ml}" data-p="{price or 0}"'
         answer = (f'В Lixiangshop в Алматы. {name} для {forli}'
                   + (f', номер {oem}' if oem else '') + (f', цена {rub(price).replace(chr(0x202f), " ").replace(chr(0xa0), " ")}' if price else '')
@@ -438,11 +441,11 @@ for p in C.PARTS:
 <div class="pgrid">{fig}<div class="pinfo">
 <h1>{e(name)} для {e(forli)}</h1>
 {f'<p class="poem">OEM <code>{e(oem)}</code></p>' if oem else ''}
-{f'<p class="pprice">{rub(price)}</p>' if price else '<p class="pprice na">Цена по запросу в WhatsApp</p>'}
+{f'<p class="pprice">{rub(price)}</p>' if price else ''}
 <p class="pfit" data-fitm="{rm}">Подходит: {e(forli)}</p>
-<div class="btns"><a class="btn pri pa" href="{wa(msg)}" target="_blank" rel="noopener" data-add>В корзину</a><a class="btn sec" href="{wa(msg)}" target="_blank" rel="noopener">{ICON_WA}Узнать цену</a></div>
-{f'<p class="pnote"><a class="more-link" href="{wa(msg.replace(". Подскажите цену?", ", с заменой на VibroTest. Подскажите цену детали и работы и когда можно приехать?"))}" target="_blank" rel="noopener">Купить с установкой на VibroTest {ICON_ARROW}</a></p>' if s['install'] != 'partner' else ''}
-<p class="pnote">{NOTE_PRICE}</p>
+<div class="btns">{inquiry}<a class="btn sec pa" href="{wa(msg)}" target="_blank" rel="noopener" data-add>В корзину</a></div>
+{f'<p class="pnote"><a class="more-link" href="{wa(install_msg)}" target="_blank" rel="noopener" data-wa-goal="whatsapp_product">Купить с установкой на VibroTest {ICON_ARROW}</a></p>' if s['install'] != 'partner' else ''}
+<p class="pnote">Совместимость сверим по VIN.</p>
 </div></div></section>
 <section class="wrap art" style="padding-top:8px">
 <h2>Где купить в Алматы</h2><p>{e(answer)}</p>
@@ -459,7 +462,7 @@ for p in C.PARTS:
                    **({"brand": {"@type": "Brand", "name": "Li Auto"}} if maker else {}),
                    **({"image": DOMAIN + '/' + img} if img else {}),
                    **({"offers": {"@type": "Offer", "url": canon(k), "price": price, "priceCurrency": "KZT", "seller": {"@id": DOMAIN + "/#store"}, "areaServed": {"@type": "City", "name": "Алматы"}}} if price else {})}
-        bar = f'<div class="sbar" {data}><a class="btn pri pa" href="{wa(msg)}" target="_blank" rel="noopener" data-add>В корзину{(" · " + rub(price)) if price else ""}</a></div>'
+        bar = f'<div class="sbar">{inquiry}</div>'
         title = f'{name} для {forli} (Lixiang) купить в Алматы{(" · " + oem) if oem else ""}'
         if len(title) > 70: title = f'{name} для {forli} купить в Алматы{(" · " + oem) if oem else ""}'
         desc = f'{name} для Li Auto (Lixiang){(" " + ml) if ml else ""}{(", номер " + oem) if oem else ""}. Купить в Алматы: подбор по VIN, {"установка у партнёров" if s["install"] == "partner" else "замена на подъёмнике VibroTest"}.'
@@ -498,7 +501,7 @@ for mm in C.MODELS:
 <div class="shead"><h2 id="sheetT">Запчасти</h2><button class="ib" data-close aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <img class="simg" alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
 <div class="sbody"></div>
-<div class="sfoot"><a class="btn pri" href="{wa('Здравствуйте! Нужна деталь для Li L' + m + '. VIN: ')}" target="_blank" rel="noopener">{ICON_WA}Не нашли? Подбор по VIN</a><a class="btn sec" data-all href="#">Вся система</a></div></div></div>'''
+<div class="sfoot"><a class="btn pri" href="{wa('Здравствуйте! Нужна деталь для Li L' + m + '. VIN: ')}" target="_blank" rel="noopener" data-wa-goal="whatsapp_vin">{ICON_WA}Не нашли? Подбор по VIN</a><a class="btn sec" data-all href="#">Вся система</a></div></div></div>'''
     body = f'''<section class="ph wrap"><h1>Запчасти для Li L{m} в Алматы</h1><p class="lede">{total} {plural(total, 'позиция', 'позиции', 'позиций')}. Выберите систему или пришлите VIN.</p><div class="myli" data-myli data-pick="{m}"></div></section>
 <figure class="pimg wrap model"><img src="{asset(k, 'img/car-l' + m + '-wide.webp')}" alt="Li L{m}"></figure>
 <section class="s wrap" style="padding-top:48px"><h2 class="h2">Что ищете?</h2><div class="tiles">{tiles}</div></section>
@@ -546,9 +549,9 @@ for (m, sl), rr in MP.items():
     others = ''.join(f'<a href="{href(k, "modeli/li-l" + x + "/" + sl)}">Li L{x}</a>' for x in MOD if x != m and (x, sl) in MP)
     more = ''.join(f'<a href="{href(k, "modeli/li-l" + m + "/" + y)}">{e(PART[y]["short"])}</a>' for y in POPULAR if y != sl and (m, y) in MP)
     askmsg = f'Здравствуйте! Нужно: {low} для Li L{m}. VIN: '
-    bar = f'<div class="sbar"><a class="btn pri" href="{wa(askmsg)}" target="_blank" rel="noopener">{ICON_WA}Подобрать по VIN</a></div>'
+    bar = f'<div class="sbar"><a class="btn pri" href="{wa(askmsg)}" target="_blank" rel="noopener" data-wa-goal="whatsapp_vin">{ICON_WA}Подобрать по VIN</a></div>'
     body = f"""<section class="ph wrap"><h1>{e(nm)} для Li L{m} в Алматы</h1><div class="short"><p class="lbl">Коротко</p><p>{e(short)}</p></div>
-<div class="btns dsk"><a class="btn pri" href="{wa(askmsg)}" target="_blank" rel="noopener">{ICON_WA}Подобрать по VIN</a></div></section>
+<div class="btns dsk"><a class="btn pri" href="{wa(askmsg)}" target="_blank" rel="noopener" data-wa-goal="whatsapp_vin">{ICON_WA}Подобрать по VIN</a></div></section>
 <section class="wrap art" style="padding-top:28px">
 <h2>{e(nm)} на L{m}</h2><ul class="prow">{rows}</ul>
 <p class="pnote">{NOTE_PRICE}</p>
