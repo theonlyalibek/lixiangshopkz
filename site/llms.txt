@@ -16,10 +16,10 @@
 ## Разделы
 - [Каталог](https://lixiangshop.kz/katalog/): 298 позиций
 - [Подвеска](https://lixiangshop.kz/katalog/podveska/)
-- [Охлаждение](https://lixiangshop.kz/katalog/ohlazhdenie/)
+- [Охлаждение и кондиционер](https://lixiangshop.kz/katalog/ohlazhdenie/)
 - [Тормоза](https://lixiangshop.kz/katalog/tormoza/)
 - [Рулевое](https://lixiangshop.kz/katalog/rulevoe/)
-- [Электроника](https://lixiangshop.kz/katalog/elektronika/)
+- [Оптика и электроника](https://lixiangshop.kz/katalog/elektronika/)
 - [Приводы и опоры](https://lixiangshop.kz/katalog/privody/)
 - [Двигатель](https://lixiangshop.kz/katalog/dvigatel/)
 - [Фильтры](https://lixiangshop.kz/katalog/filtry/)

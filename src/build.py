@@ -75,6 +75,7 @@ SYS = {s['slug']: s for s in C.SYSTEMS}
 for _p in C.PARTS:
     for _r in _p['rows']: ROWPART[_r] = _p
 PART = {p['slug']: p for p in C.PARTS}
+PARTS_BY_SYSTEM = {slug: [p for p in C.PARTS if p['sys'] == slug] for slug in SYS}
 # the suspension article's cover repeats the Замена photo, so it goes last
 C.ARTICLES = sorted(C.ARTICLES, key=lambda a: a['slug'] == 'stuchit-podveska-li')
 ART = {a['slug']: a for a in C.ARTICLES}
@@ -243,11 +244,11 @@ def cta(cur, need='', m='', title='Подберём и заменим', text='В
     return f'''<section class="cta wrap fsec"><h2>{e(title)}</h2><p>{e(text)}</p>{waform(cur, need, m)}</section>'''
 
 def tile(cur, s):
-    n = sum(1 for r in DATA if r[0] == s['cat'])
+    n = sum(len(p['rows']) for p in PARTS_BY_SYSTEM[s['slug']])
     return f'<a class="tile" href="{href(cur, "katalog/" + s["slug"])}"><img src="{asset(cur, "img/" + s["img"] + ".webp")}" alt="{e(s["name"])} Li" loading="lazy"><b>{e(s["name"])}</b><span>{n} {plural(n, "позиция", "позиции", "позиций")}</span></a>'
 
 def car(cur, m):
-    n = sum(1 for r in DATA if m in r[2])
+    n = sum(m in DATA[row][2] for row in ROWPART)
     return f'<a class="mod" data-m="{m}" href="{href(cur, "modeli/li-l" + m)}"><b><small>Li</small>L{m}</b><span>{n} {plural(n, "позиция", "позиции", "позиций")}</span></a>'
 
 SYMPTOMS = [('Стучит подвеска', 'poleznoe/stuchit-podveska-li'), ('Скрипят тормоза', 'poleznoe/skrip-pri-tormozhenii-li'), ('Течёт антифриз', 'poleznoe/ohlazhdenie-li'),
@@ -287,8 +288,9 @@ pages[k] = layout(k, 'Запчасти Li Auto в Алматы для L6, L7, L8
 k = 'katalog'
 groups = ''
 for s in C.SYSTEMS:
-    items = ''.join(f'<li data-m="{"".join(models_of(p["rows"]))}"><a href="{href(k, "zapchasti/" + p["slug"])}"><span>{e(p["name"])}</span><small>{len(p["rows"])} {plural(len(p["rows"]), "позиция", "позиции", "позиций")} · {mlabel(models_of(p["rows"]))}</small></a></li>' for p in C.PARTS if p['sys'] == s['slug'])
-    npos = sum(len(p['rows']) for p in C.PARTS if p['sys'] == s['slug'])
+    parts = PARTS_BY_SYSTEM[s['slug']]
+    items = ''.join(f'<li data-m="{"".join(models_of(p["rows"]))}"><a href="{href(k, "zapchasti/" + p["slug"])}"><span>{e(p["name"])}</span><small>{len(p["rows"])} {plural(len(p["rows"]), "позиция", "позиции", "позиций")} · {mlabel(models_of(p["rows"]))}</small></a></li>' for p in parts)
+    npos = sum(len(p['rows']) for p in parts)
     groups += f'<details class="grp"><summary><span>{e(s["name"])}</span><small>{npos} {plural(npos, "позиция", "позиции", "позиций")}</small></summary><ul class="plist">{items}</ul><a class="more-link gl" href="{href(k, "katalog/" + s["slug"])}">Весь раздел {ICON_ARROW}</a></details>'
 search_data = [[DATA[r][1], DATA[r][3], DATA[r][2], p['slug'] + '/' + pslug(r), p['name']] for p in C.PARTS for r in p['rows']]
 body = f'''<section class="ph wrap"><h1>Каталог запчастей Li Auto</h1><p class="lede">{NPOS} {plural(NPOS, 'позиция', 'позиции', 'позиций')} для Li Auto L6, L7, L8 и L9. Выберите модель или найдите деталь по названию или номеру OEM. Подбор по VIN в магазине Lixiangshop.kz, <a href="{href(k, 'kontakty', '#kak-nayti')}">Алматы, ул. Аносова, 91</a>.</p>
@@ -307,14 +309,22 @@ pages[k] = layout(k, 'Каталог запчастей Li Auto L6, L7, L8 и L9
 # ---------- systems
 for s in C.SYSTEMS:
     k = 'katalog/' + s['slug']
-    plist = [p for p in C.PARTS if p['sys'] == s['slug']]
-    cards = ''.join(f'''<a class="pcard" href="{href(k, 'zapchasti/' + p['slug'])}">{pthumb(k, p)}<div><b>{e(p['name'])}</b><span>{len(p['rows'])} {plural(len(p['rows']), 'позиция', 'позиции', 'позиций')} · {mlabel(models_of(p['rows']))}</span></div>{ICON_ARROW}</a>''' for p in plist)
+    plist = PARTS_BY_SYSTEM[s['slug']]
+    sections = s.get('sections', [('Детали', None)])
+    assigned = {slug for _, slugs in sections for slug in (slugs or ())}
+    detail_sections = ''
+    for heading, slugs in sections:
+        selected = (p for p in plist if (p['slug'] in slugs if slugs is not None else p['slug'] not in assigned))
+        cards = ''.join(f'''<a class="pcard" href="{href(k, 'zapchasti/' + p['slug'])}">{pthumb(k, p)}<div><b>{e(p['name'])}</b><span>{len(p['rows'])} {plural(len(p['rows']), 'позиция', 'позиции', 'позиций')} · {mlabel(models_of(p['rows']))}</span></div>{ICON_ARROW}</a>''' for p in selected)
+        if cards:
+            detail_sections += f'<section class="s wrap" style="padding-top:40px"><h2 class="h2">{e(heading)}</h2><div class="pcards">{cards}</div></section>'
+    related = ' '.join(f'<a href="{href(k, "zapchasti/" + slug)}">{e(label)}</a>' for slug, label in s.get('related', []))
     arts = [a for a in C.ARTICLES if any('[[%s]]' % p['slug'] in json.dumps(a['body'], ensure_ascii=False) for p in plist)]
     rel = ''.join(art_card(k, a) for a in arts)
     install = 'Устанавливают наши партнёры, подбор и заказ у нас.' if s['install'] == 'partner' else 'Меняем на подъёмнике в VibroTest, Аносова 91.'
     body = f'''<section class="band">{band_pic(k, s['img'], e(s['name']) + ' Li')}<div class="copy wrap"><h1>{e(s['h1'])}</h1><p>L6 · L7 · L8 · L9 · Алматы</p></div></section>
-<section class="wrap art"><p class="lede">{e(s['intro'])}</p></section>
-<section class="s wrap" style="padding-top:40px"><h2 class="h2">Детали</h2><div class="pcards">{cards}</div></section>
+<section class="wrap art"><p class="lede">{e(s['intro'])}</p>{f'<p>{related}</p>' if related else ''}</section>
+{detail_sections}
 <section class="wrap art" style="padding-top:24px"><h2>Когда пора к нам</h2><ul class="sym">{''.join('<li>' + e(x) + '</li>' for x in s['sym'])}</ul>
 {near([('VibroTest', C2.VT_DIAG[0], C2.VT_DIAG[1] + ' ходовой и рулевого')], 'Проверить перед заказом') if s['slug'] in ('podveska', 'rulevoe') else ''}{near([('Viton', VITON_INJ, 'Чистка форсунок Li Auto'), ('Viton', VITON_V2, 'Диагностика двигателя')], 'Проверить перед заказом') if s['slug'] == 'dvigatel' else ''}</section>
 {'<section class="s wrap"><h2 class="h2">Полезное</h2><div class="arts">' + rel + '</div></section>' if rel else ''}
@@ -330,13 +340,18 @@ for p in C.PARTS:
     s = SYS[p['sys']]
     ms = models_of(p['rows'])
     if len(ms) < 4 and any(not DATA[r][2] for r in p['rows']): ms = []  # a row with unknown model: don't narrow the title
-    rows = ''
+    row_sections = C.PART_ROW_SECTIONS.get(p['slug'], [])
+    grouped_rows = {heading: [] for heading, _ in row_sections}
+    fallback_heading = 'Другие варианты' if row_sections else ''
     for r in p['rows']:
         name, rm, oem = DATA[r][1], DATA[r][2], DATA[r][3]
         msg = f'Здравствуйте! Нужна деталь: {name}{" (" + oem + ")" if oem else ""}, Li{(" " + mlabel(list(rm))) if rm else ""}. Подскажите цену?'
         num = ('<code>' + e(oem) + '</code>') if oem else 'номер по VIN'
         pr = f'<span class="pp">{rub(PRICE[r])}</span>' if PRICE[r] else ''
-        rows += f'<li data-m="{rm}" data-id="{r}" data-n="{e(name)}" data-o="{e(oem or "")}" data-l="{mlabel(list(rm)) if rm else ""}" data-p="{PRICE[r] or 0}"><a class="pn" href="{href(k, pkey(r))}"><b>{e(name)}</b></a>{pr}<span class="pm">{mlabel(list(rm))} · {num}</span><a class="pa" href="{wa(msg)}" target="_blank" rel="noopener" aria-label="В корзину: {e(name)}">В корзину</a></li>'
+        heading = next((label for label, terms in row_sections if all(term in name.lower() for term in terms)), fallback_heading)
+        grouped_rows.setdefault(heading, []).append(f'<li data-m="{rm}" data-id="{r}" data-n="{e(name)}" data-o="{e(oem or "")}" data-l="{mlabel(list(rm)) if rm else ""}" data-p="{PRICE[r] or 0}"><a class="pn" href="{href(k, pkey(r))}"><b>{e(name)}</b></a>{pr}<span class="pm">{mlabel(list(rm))} · {num}</span><a class="pa" href="{wa(msg)}" target="_blank" rel="noopener" aria-label="В корзину: {e(name)}">В корзину</a></li>')
+    rows = ''.join((f'<h2>{e(label)}</h2>' if label else '') + '<ul class="prow">' + ''.join(items) + '</ul>'
+                   for label, items in grouped_rows.items() if items)
     faq = ''.join(f'<details><summary>{e(q)}</summary><p>{e(a)}</p></details>' for q, a in p['faq'])
     sib = ''.join(f'<a href="{href(k, "zapchasti/" + q["slug"])}">{e(q["short"])}</a>' for q in C.PARTS if q['sys'] == p['sys'] and q['slug'] != p['slug'])
     arts = [a for a in C.ARTICLES if '[[%s]]' % p['slug'] in json.dumps(a['body'], ensure_ascii=False)]
@@ -377,7 +392,7 @@ for p in C.PARTS:
 <div class="myli" data-myli></div><p class="fit" id="fit" data-scope="part"></p>
 <div class="btns dsk"><a class="btn pri" href="{wa(askmsg)}" target="_blank" rel="noopener">{ICON_WA}Подобрать по VIN</a></div></section>
 <section class="wrap art" style="padding-top:28px">
-<ul class="prow">{rows}</ul>
+{rows}
 {bym}<p class="pnote">{NOTE_PRICE}</p>
 {('<p class="muted">' + e(p['note']) + '</p>') if p['note'] else ''}
 {fig}
@@ -459,8 +474,7 @@ for mm in C.MODELS:
     tiles = ''; srcs = ''; total = 0
     for s in C.SYSTEMS:
         items = ''; n = 0
-        for p in C.PARTS:
-            if p['sys'] != s['slug']: continue
+        for p in PARTS_BY_SYSTEM[s['slug']]:
             rr = [r for r in p['rows'] if m in DATA[r][2]]
             if not rr: continue
             n += len(rr)
