@@ -281,11 +281,12 @@ pages = {}
 # ---------- home
 k = 'index'
 body = f'''<section class="hero"><picture><source media="(min-width:760px)" srcset="{asset(k, 'img/hero-desktop.webp')}"><img src="{asset(k, 'img/hero-mobile.webp')}" alt="Li L9 ночью над Алматы" fetchpriority="high"></picture>
-<div class="copy wrap"><h1 class="rise">Запчасти для Li<span class="sr"> в Алматы</span></h1><p class="hl rise">Алматы · подбор по VIN · замена на месте</p>
+<div class="copy wrap"><h1 class="rise">Запчасти Li Auto в Алматы</h1><p class="hl rise">L6, L7, L8 и L9 · подбор по VIN</p>
 <div class="row2 rise" id="heroCta"><a class="btn pri" href="#vin">Подобрать по VIN</a><a class="btn sec" href="{href(k, 'katalog')}">Каталог</a></div></div></section>
-<section class="s wrap"><h2 class="h2">Магазин запчастей Li Auto в Алматы</h2>
-<p class="lede">Lixiangshop.kz — независимый магазин запчастей для Li Auto (LiXiang, «Лисян») по адресу Алматы, ул. Аносова, 91. В <a href="{href(k, 'katalog')}">каталоге</a> есть детали подвески, тормозов, рулевого управления и охлаждения для L6, L7, L8 и L9.</p>
-<p class="lede">Подберём деталь по VIN. Цену и наличие можно уточнить в <a href="{wa('Здравствуйте! Хочу уточнить цену и наличие запчасти для Li Auto.')}">WhatsApp</a> или по телефону <a href="tel:+77472194228">{PHONE}</a>. {HOURS}. Там же можно <a href="{href(k, 'zamena')}">установить механические детали в VibroTest</a>.</p></section>
+<section class="s wrap" id="magazin"><h2 class="h2">Где купить запчасти на Лисян в Алматы</h2>
+<p class="lede"><strong>LixiangShop.kz</strong> — независимый магазин запчастей для Li Auto (Lixiang) на <a href="{href(k, 'kontakty', '#kak-nayti')}">ул. Аносова, 91</a>. В <a href="{href(k, 'katalog')}">каталоге</a> для L6, L7, L8 и L9 есть фильтры, тормозные колодки и диски, детали подвески, рулевого управления и охлаждения.</p>
+<p class="lede">Перед поездкой напишите в <a href="{wa('Здравствуйте! Хочу уточнить цену и наличие запчасти для Li Auto.')}">WhatsApp</a> или позвоните <a href="tel:+77472194228">{PHONE}</a>. Назовите модель, год и нужную деталь; если знаете артикул или VIN, приложите его. Менеджер сверит совместимость и уточнит цену и наличие. {HOURS}.</p>
+<p class="lede"><a href="{GIS}">Карточка магазина в 2ГИС</a> · <a href="{href(k, 'kontakty', '#kak-nayti')}">Фото вывески и заезд</a> · <a href="{href(k, 'zamena')}">Установка механических деталей в VibroTest</a></p></section>
 <section class="s wrap"><h2 class="h2">Модели</h2><div class="mods">{''.join(car(k, m) for m in MOD)}</div></section>
 <section class="s wrap"><div class="hrow"><h2 class="h2">Каталог</h2><a class="more-link" href="{href(k, 'katalog')}">Все детали {ICON_ARROW}</a></div><div class="tiles">{''.join(tile(k, s) for s in C.SYSTEMS)}</div></section>
 {symptoms(k)}
@@ -296,8 +297,8 @@ body = f'''<section class="hero"><picture><source media="(min-width:760px)" srcs
 <section class="s wrap split"><div class="addr">Аносова 91</div><div><div class="lines"><span>Независимый магазин запчастей Li</span><span>Алматы, {HOURS.lower()}<span class="ostat" data-open></span></span><a href="tel:+77472194228">{PHONE}</a><a href="https://www.instagram.com/lixiangshop.kz/" target="_blank" rel="noopener">@lixiangshop.kz</a></div>
 <div class="row2 left"><a class="btn pri" href="{wa('Здравствуйте! Пишу с сайта Lixiangshop.kz.')}" target="_blank" rel="noopener">WhatsApp</a><a class="btn sec" href="{href(k, 'kontakty', '#kak-nayti')}">Как добраться</a></div>
 {near(C2.SITES, h='h3')}</div></section>'''
-pages[k] = layout(k, 'Запчасти Li Auto в Алматы для L6, L7, L8 и L9 | Lixiangshop.kz',
-    'Запчасти для Li Auto L6, L7, L8, L9 в Алматы: подвеска, тормоза, охлаждение, рулевое. Подбор по VIN, проверка и замена на VibroTest, Аносова 91.',
+pages[k] = layout(k, 'Запчасти Li Auto (Лисян) в Алматы — магазин LixiangShop.kz',
+    'Магазин запчастей Li Auto L6, L7, L8 и L9 на Аносова, 91 в Алматы. Каталог, подбор по VIN, уточнение цены и наличия в WhatsApp.',
     body, ld=[STORE, {"@context": "https://schema.org", "@type": "WebSite", "name": "Lixiangshop.kz", "url": DOMAIN + "/", "inLanguage": "ru"}], home=True)
 
 # ---------- browseable catalog facts (visible without JavaScript)
@@ -394,7 +395,7 @@ all_group_links = [
     for s in C.SYSTEMS
 ]
 search_data = [[DATA[r][1], DATA[r][3], DATA[r][2], p['slug'] + '/' + pslug(r), p['name']] for p in C.PARTS for r in p['rows']]
-body = f'''<section class="ph wrap"><h1>Каталог запчастей Li Auto</h1><p class="lede">{NPOS} {plural(NPOS, 'позиция', 'позиции', 'позиций')} для Li Auto L6, L7, L8 и L9. Выберите модель или найдите деталь по названию или номеру OEM. Подбор по VIN в магазине Lixiangshop.kz, <a href="{href(k, 'kontakty', '#kak-nayti')}">Алматы, ул. Аносова, 91</a>.</p>
+body = f'''<section class="ph wrap"><h1>Каталог запчастей Li Auto L6, L7, L8 и L9</h1><p class="lede">{NPOS} {plural(NPOS, 'позиция', 'позиции', 'позиций')} для Li Auto L6, L7, L8 и L9. Выберите модель или найдите деталь по названию или номеру OEM. Подбор по VIN в магазине Lixiangshop.kz, <a href="{href(k, 'kontakty', '#kak-nayti')}">Алматы, ул. Аносова, 91</a>.</p>
 <div class="myli" data-myli></div><p class="fit" id="fit" data-scope="catalog"></p>
 <input class="search" id="q" type="search" placeholder="Деталь, модель или артикул" aria-label="Поиск по каталогу" autocomplete="off"><ul class="list" id="results" hidden></ul></section>
 <section class="s wrap" style="padding-top:40px"><div class="tiles">{''.join(tile(k, s) for s in C.SYSTEMS)}</div></section>
@@ -402,6 +403,8 @@ body = f'''<section class="ph wrap"><h1>Каталог запчастей Li Aut
 <section class="s wrap" id="modeli"><h2 class="h2">По модели</h2><div class="mods">{''.join(car(k, m) for m in MOD)}</div></section>
 <section class="s wrap"><h2 class="h2">Все детали</h2><div class="groups">{groups}</div></section>
 <section class="wrap art">{category_facts(k, all_group_links, title="По разделам: сколько позиций и какие номера")}</section>
+<section class="s wrap" id="pered-zakazom"><h2 class="h2">Как проверить деталь перед заказом</h2>
+<p class="lede">Если артикул известен, введите его в поиск. Если нет — откройте свою модель и группу деталей, затем отправьте ссылку на позицию и VIN. Одинаковое название детали для разных моделей не гарантирует совместимость. Позиция в каталоге не означает, что она есть на складе: перед поездкой уточните цену и наличие в <a href="{wa('Здравствуйте! Хочу проверить совместимость, цену и наличие детали из каталога.')}">WhatsApp</a>.</p></section>
 {cta(k)}
 <script>window.SEARCH={json.dumps(search_data, ensure_ascii=False)};</script>'''
 pages[k] = layout(k, 'Каталог запчастей Li Auto L6, L7, L8 и L9 в Алматы | Lixiangshop.kz',
