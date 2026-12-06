@@ -703,8 +703,8 @@ for (m, sl), rr in MP.items():
     pages[k] = layout(k, title, desc, body, crumbs=[('katalog', 'Каталог'), ('modeli/li-l' + m, 'Li L' + m), (k, nm)], ld=ld, bar=bar)
 
 def art_parts(k, a):
-    if a['slug'] == 'obshchie-zapchasti-li-l6-l7-l8-l9':
-        return ''  # the article has its own exact compatibility table
+    if a['slug'] in ('obshchie-zapchasti-li-l6-l7-l8-l9', 'to-li-filtry'):
+        return ''  # each article has its own exact catalog table
     slugs = []
     for sl in re.findall(r'\[\[([a-z0-9-]+)', json.dumps(a['body'], ensure_ascii=False)):
         if sl not in slugs and any(q['slug'] == sl for q in C.PARTS): slugs.append(sl)
@@ -764,11 +764,12 @@ for a in C.ARTICLES:
     faqh = ''
     if a.get('faq'): faqh = '<h2>Вопросы</h2><div class="faq">' + ''.join(f'<details><summary>{e(q)}</summary><p>{e(ans)}</p></details>' for q, ans in a['faq']) + '</div>'
     date_label = f"Опубликовано {a['date_label']}" if a.get('date_label') else f"Обновлено {UPD_RU}"
+    if a.get("modified_label"): date_label = "Обновлено " + a["modified_label"]
     published = a.get('date', '2026-11-01')
     body = f'''<article><section class="band">{band_pic(k, a['img'], e(a.get('img_alt', a['title'])))}<div class="copy wrap"><h1>{e(a['title'])}</h1></div></section>
 <section class="wrap art"><p class="upd">{e(date_label)}</p>{out}{art_parts(k, a)}{faqh}</section></article>{cta(k)}'''
     ld = [{"@context": "https://schema.org", "@type": "Article", "headline": a['title'], "description": a['desc'], "inLanguage": "ru",
-           "image": DOMAIN + '/img/' + wide(a['img']) + '.webp', "publisher": {"@id": DOMAIN + "/#store"}, "author": {"@type": "Organization", "name": "Lixiangshop.kz", "url": DOMAIN + "/"}, "datePublished": published, "dateModified": max(UPD, published), "mainEntityOfPage": canon(k)}]
+           "image": DOMAIN + '/img/' + wide(a['img']) + '.webp', "publisher": {"@id": DOMAIN + "/#store"}, "author": {"@type": "Organization", "name": "Lixiangshop.kz", "url": DOMAIN + "/"}, "datePublished": published, "dateModified": max(a.get("modified", UPD), published), "mainEntityOfPage": canon(k)}]
     if a.get('faq'): ld.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": ans}} for q, ans in a['faq']]})
     title = a.get('seo_title') or (a['title'].replace(' Li', ' Li (Lixiang)', 1) if 'Lixiang' not in a['title'] else a['title'])
     pages[k] = layout(k, title + ' | Lixiangshop.kz', a['desc'], body, crumbs=[('poleznoe', 'Полезное'), (k, a['title'])], ld=ld, og_img='img/' + wide(a['img']) + '.webp')
