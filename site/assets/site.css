@@ -554,3 +554,12 @@ details.grp .plist li:last-child a{border-bottom:0}
   *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-delay:0s!important}
   .rise{opacity:1;transform:none}
 }
+
+/* catalog facts */
+.catalog-facts .spec{margin-top:12px;overflow-wrap:anywhere}
+.catalog-facts .spec thead th{width:auto;font-weight:600;color:var(--t2)}
+.catalog-facts .spec td{padding-right:12px}
+.pph:has(figcaption){display:flex;flex-direction:column}
+.pph:has(figcaption) img{height:auto;flex:1;min-height:0}
+.pph figcaption{color:#444;padding:6px 10px;margin:0}
+@media(max-width:480px){.catalog-facts .spec{font-size:13px;line-height:1.5}.catalog-facts .spec th,.catalog-facts .spec td{padding-right:8px}.catalog-facts .spec code{font-size:12px;line-height:1.5}}

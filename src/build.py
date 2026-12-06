@@ -80,6 +80,19 @@ PARTS_BY_SYSTEM = {slug: [p for p in C.PARTS if p['sys'] == slug] for slug in SY
 C.ARTICLES = sorted(C.ARTICLES, key=lambda a: a['slug'] == 'stuchit-podveska-li')
 ART = {a['slug']: a for a in C.ARTICLES}
 MOD = ['6', '7', '8', '9']
+# Model landing aliases only if different model URLs list the very same
+# single, identified catalog item. Multi-item or model-specific pages stay distinct.
+FILTER_ALIASES = {}
+for _slug in ('maslyanyy-filtr', 'vozdushnyy-filtr', 'salonnyy-filtr'):
+    _singles = {}
+    for _m in MOD:
+        _matches = [r for r in PART[_slug]['rows'] if _m in DATA[r][2]]
+        if len(_matches) == 1 and DATA[_matches[0]][3]:
+            _singles.setdefault(_matches[0], []).append(_m)
+    for _r, _models in _singles.items():
+        if len(_models) > 1:
+            for _m in _models:
+                FILTER_ALIASES['modeli/li-l' + _m + '/' + _slug] = pkey(_r)
 BW = {'6': '62%', '7': '70%', '8': '78%', '9': '86%'}
 SEATS = {m['m']: m['seats'] for m in C.MODELS}
 UPD = '2026-11-04'
@@ -88,6 +101,7 @@ e = html.escape
 
 def depth(key): return 0 if key == 'index' else key.count('/')
 def href(cur, key, frag=''):
+    key = FILTER_ALIASES.get(key, key)
     if MODE == 'deploy':
         return ('/' if key == 'index' else '/' + key + '/') + frag
     return '../' * depth(cur) + ('index' if key == 'index' else key) + '.html' + frag
@@ -96,7 +110,9 @@ VER = _h.md5(b''.join(open(os.path.join(HERE, name), 'rb').read().replace(b'\r\n
                      for name in ('site.css', 'site.js'))).hexdigest()[:8]
 def asset(cur, path):
     return ('/' if MODE == 'deploy' else '../' * depth(cur)) + path + ('?v=' + VER if path.endswith(('site.css', 'site.js')) else '')
-def canon(key): return DOMAIN + ('/' if key == 'index' else '/' + key + '/')
+def canon(key):
+    key = FILTER_ALIASES.get(key, key)
+    return DOMAIN + ('/' if key == 'index' else '/' + key + '/')
 METRIKA_ID = 114093598
 METRIKA = '''<!-- Yandex.Metrika counter -->
 <script type="text/javascript">
@@ -284,6 +300,87 @@ pages[k] = layout(k, 'Запчасти Li Auto в Алматы для L6, L7, L8
     'Запчасти для Li Auto L6, L7, L8, L9 в Алматы: подвеска, тормоза, охлаждение, рулевое. Подбор по VIN, проверка и замена на VibroTest, Аносова 91.',
     body, ld=[STORE, {"@context": "https://schema.org", "@type": "WebSite", "name": "Lixiangshop.kz", "url": DOMAIN + "/", "inLanguage": "ru"}], home=True)
 
+# ---------- browseable catalog facts (visible without JavaScript)
+def catalog_fact_table(title, rows, first="Раздел"):
+    lines = ''.join(
+        f'<tr><th scope="row">{link}</th><td>{count}</td><td>{codes}</td></tr>'
+        for link, count, codes in rows
+    )
+    return (f'<section class="catalog-facts" data-catalog-facts><h2>{e(title)}</h2>'
+            f'<table class="spec"><thead><tr><th scope="col">{e(first)}</th>'
+            '<th scope="col">Позиций в каталоге</th><th scope="col">Примеры OEM</th></tr></thead>'
+            f'<tbody>{lines}</tbody></table></section>') if rows else ''
+
+
+def examples(cur, rows, limit=2):
+    seen = set()
+    links = []
+    for r in rows:
+        code = DATA[r][3]
+        if not code or code in seen: continue
+        seen.add(code)
+        links.append(f'<a href="{href(cur, pkey(r))}"><code>{e(code)}</code></a>')
+        if len(links) == limit: break
+    return ' · '.join(links) or 'уточнить по VIN'
+
+
+def category_facts(cur, groups, model=None, title="Детали и номера OEM"):
+    lines = []
+    for label, target, rows in groups:
+        rr = [r for r in rows if not model or model in DATA[r][2]]
+        if rr:
+            link = f'<a href="{href(cur, target)}">{e(label)}</a>'
+            lines.append((link, len(rr), examples(cur, rr)))
+    return catalog_fact_table(title, lines)
+
+
+def category_links(plist):
+    return [(p["name"], "zapchasti/" + p["slug"], p["rows"]) for p in plist]
+
+
+def model_counts(cur, rows, title="Какие варианты есть для вашей модели"):
+    if len(rows) == 1:
+        r = rows[0]
+        _, name, models, code = DATA[r]
+        item = f'<a href="{href(cur, pkey(r))}">{e(name)}</a>'
+        confirmed = ', '.join(f'<a href="{href(cur, "modeli/li-l" + m)}">Li L{m}</a>' for m in MOD if m in models)
+        details = f'По каталогу подходит для {confirmed}.' if confirmed else 'Модель для этой позиции уточняем по VIN.'
+        number = f' Номер OEM: <code>{e(code)}</code>.' if code else ''
+        return (f'<div class="catalog-facts" data-catalog-facts><h2>Для каких моделей эта деталь</h2>'
+                f'<p>В разделе одна позиция: {item}.{number} {details}</p></div>')
+    known = [(f'<a href="{href(cur, "modeli/li-l" + m)}">Li L{m}</a>', len(rr), examples(cur, rr))
+             for m in MOD if (rr := [r for r in rows if m in DATA[r][2]])]
+    unverified = [r for r in rows if not DATA[r][2]]
+    if unverified:
+        known.append(("Модель уточняется по VIN", len(unverified), examples(cur, unverified)))
+    return catalog_fact_table(title, known, first="Модель")
+
+
+def product_fit(cur, r, p):
+    _, name, models, oem = DATA[r]
+    src = "По нашему каталогу: " + mlabel(list(models)) + "." if models else "Список совместимых моделей для этой позиции не подтверждён."
+    if oem:
+        comparison = f'Сверьте <code>{e(oem)}</code> целиком, включая суффикс после дефиса.' if '-' in oem else f'Сверьте номер <code>{e(oem)}</code> с каталогом по VIN или с маркировкой снятой детали.'
+        candidates = [x for x in p["rows"] if x != r and DATA[x][3] and DATA[x][3] != oem and set(models) & set(DATA[x][2])]
+    else:
+        comparison = 'В карточке нет подтверждённого номера OEM: для проверки пришлите VIN и фото маркировки, если она видна.'
+        candidates = []
+    candidates.sort(key=lambda x: (DATA[x][2] != models, DATA[x][1].casefold(), DATA[x][3]))
+    selected = []
+    seen = set()
+    for x in candidates:
+        alt = DATA[x][3]
+        if alt in seen: continue
+        seen.add(alt)
+        selected.append(f'<li><a href="{href(cur, pkey(x))}">{e(DATA[x][1])}</a> · <code>{e(alt)}</code></li>')
+        if len(selected) == 3: break
+    choices = ('<p>У этих позиций из того же раздела пересекаются модели, но другие номера. '
+               'Это варианты для сравнения, не взаимозаменяемые детали.</p><ul class="sym">' + ''.join(selected) + '</ul>') if selected else ''
+    return (f'<div class="catalog-facts" data-catalog-facts><h2>Как проверить, что деталь подойдёт</h2>'
+            f'<p>{e(src)} {comparison} <a href="{href(cur, "poleznoe/podbor-zapchastey-li-po-vin")}">Как сверить по VIN</a>.</p>'
+            + choices + '</div>')
+
+
 # ---------- katalog
 k = 'katalog'
 groups = ''
@@ -292,6 +389,10 @@ for s in C.SYSTEMS:
     items = ''.join(f'<li data-m="{"".join(models_of(p["rows"]))}"><a href="{href(k, "zapchasti/" + p["slug"])}"><span>{e(p["name"])}</span><small>{len(p["rows"])} {plural(len(p["rows"]), "позиция", "позиции", "позиций")} · {mlabel(models_of(p["rows"]))}</small></a></li>' for p in parts)
     npos = sum(len(p['rows']) for p in parts)
     groups += f'<details class="grp"><summary><span>{e(s["name"])}</span><small>{npos} {plural(npos, "позиция", "позиции", "позиций")}</small></summary><ul class="plist">{items}</ul><a class="more-link gl" href="{href(k, "katalog/" + s["slug"])}">Весь раздел {ICON_ARROW}</a></details>'
+all_group_links = [
+    (s["name"], "katalog/" + s["slug"], [r for p in PARTS_BY_SYSTEM[s["slug"]] for r in p["rows"]])
+    for s in C.SYSTEMS
+]
 search_data = [[DATA[r][1], DATA[r][3], DATA[r][2], p['slug'] + '/' + pslug(r), p['name']] for p in C.PARTS for r in p['rows']]
 body = f'''<section class="ph wrap"><h1>Каталог запчастей Li Auto</h1><p class="lede">{NPOS} {plural(NPOS, 'позиция', 'позиции', 'позиций')} для Li Auto L6, L7, L8 и L9. Выберите модель или найдите деталь по названию или номеру OEM. Подбор по VIN в магазине Lixiangshop.kz, <a href="{href(k, 'kontakty', '#kak-nayti')}">Алматы, ул. Аносова, 91</a>.</p>
 <div class="myli" data-myli></div><p class="fit" id="fit" data-scope="catalog"></p>
@@ -300,6 +401,7 @@ body = f'''<section class="ph wrap"><h1>Каталог запчастей Li Aut
 {symptoms(k)}
 <section class="s wrap" id="modeli"><h2 class="h2">По модели</h2><div class="mods">{''.join(car(k, m) for m in MOD)}</div></section>
 <section class="s wrap"><h2 class="h2">Все детали</h2><div class="groups">{groups}</div></section>
+<section class="wrap art">{category_facts(k, all_group_links, title="По разделам: сколько позиций и какие номера")}</section>
 {cta(k)}
 <script>window.SEARCH={json.dumps(search_data, ensure_ascii=False)};</script>'''
 pages[k] = layout(k, 'Каталог запчастей Li Auto L6, L7, L8 и L9 в Алматы | Lixiangshop.kz',
@@ -325,6 +427,7 @@ for s in C.SYSTEMS:
     body = f'''<section class="band">{band_pic(k, s['img'], e(s['name']) + ' Li')}<div class="copy wrap"><h1>{e(s['h1'])}</h1><p>L6 · L7 · L8 · L9 · Алматы</p></div></section>
 <section class="wrap art"><p class="lede">{e(s['intro'])}</p>{f'<p>{related}</p>' if related else ''}</section>
 {detail_sections}
+<section class="wrap art">{category_facts(k, category_links(plist))}</section>
 <section class="wrap art" style="padding-top:24px"><h2>Когда пора к нам</h2><ul class="sym">{''.join('<li>' + e(x) + '</li>' for x in s['sym'])}</ul>
 {near([('VibroTest', C2.VT_DIAG[0], C2.VT_DIAG[1] + ' ходовой и рулевого')], 'Проверить перед заказом') if s['slug'] in ('podveska', 'rulevoe') else ''}{near([('Viton', VITON_INJ, 'Чистка форсунок Li Auto'), ('Viton', VITON_V2, 'Диагностика двигателя')], 'Проверить перед заказом') if s['slug'] == 'dvigatel' else ''}</section>
 {'<section class="s wrap"><h2 class="h2">Полезное</h2><div class="arts">' + rel + '</div></section>' if rel else ''}
@@ -382,7 +485,15 @@ for p in C.PARTS:
     pim = PIMG.get(p['slug'])
     fig = f'<figure class="pimg sm"><img src="{asset(k, "img/" + wide(pim) + ".webp")}" alt="{e(p["name"])}" loading="lazy"></figure>' if pim else ''
     askmsg = 'Здравствуйте! Нужно: ' + p['name'].lower() + ' для Li. VIN: '
-    bym = ('<div class="chips" style="margin-top:16px">' + ''.join(f'<a href="{href(k, "modeli/li-l" + m + "/" + p["slug"])}">{e(p["short"])} Li L{m}</a>' for m in MOD if any(m in DATA[r][2] for r in p['rows'])) + '</div>') if p['slug'] in POPULAR else ''
+    by_model_targets = {}
+    if p['slug'] in POPULAR:
+        for m in MOD:
+            if any(m in DATA[r][2] for r in p['rows']):
+                target = 'modeli/li-l' + m + '/' + p['slug']
+                by_model_targets.setdefault(FILTER_ALIASES.get(target, target), []).append(m)
+    bym = ('<div class="chips" style="margin-top:16px">' + ''.join(
+        f'<a href="{href(k, target)}">{e(p["short"])} Li {e(mlabel(mods))}</a>'
+        for target, mods in by_model_targets.items()) + '</div>') if by_model_targets else ''
     bar = f'<div class="sbar"><a class="btn pri" href="{wa(askmsg)}" target="_blank" rel="noopener" data-wa-goal="whatsapp_vin">{ICON_WA}Подобрать по VIN</a></div>'
     ld = []
     if p['faq']:
@@ -394,6 +505,7 @@ for p in C.PARTS:
 <section class="wrap art" style="padding-top:28px">
 {rows}
 {bym}<p class="pnote">{NOTE_PRICE}</p>
+{model_counts(k, p['rows'])}
 {('<p class="muted">' + e(p['note']) + '</p>') if p['note'] else ''}
 {fig}
 {symblock}
@@ -418,7 +530,9 @@ for p in C.PARTS:
         ml = mlabel(list(rm)) if rm else ''
         forli = 'Li' + (' ' + ml if ml else '')
         price = PRICE[r]
-        img = pimg(r) or ('img/' + wide(PIMG[p['slug']]) + '.webp' if PIMG.get(p['slug']) else None)
+        exact_img = pimg(r)
+        img = exact_img or ('img/' + wide(PIMG[p['slug']]) + '.webp' if PIMG.get(p['slug']) else None)
+        fit_label = ('Подходит по каталогу: ' + forli) if rm else 'Модель и версию уточним по VIN'
         sat = SATU[r]
         maker = dict(sat.get('attrs') or []).get('Производитель', '')
         request = f'Здравствуйте! Нужна деталь: {name}{" (" + oem + ")" if oem else ""}, {forli}'
@@ -436,18 +550,21 @@ for p in C.PARTS:
         spec.insert(1, ('Марка', 'Li Auto (Lixiang, Лисян)'))
         if maker: spec.append(('Производитель', e(maker.title())))
         spec_html = ''.join(f'<tr><th scope="row">{a}</th><td>{b}</td></tr>' for a, b in spec)
-        fig = (f'<figure class="pph"><img src="{asset(k, img)}" alt="{e(name)} для {e(forli)}{(", " + e(oem)) if oem else ""}" width="800" height="800" fetchpriority="high"></figure>' if img else '')
+        photo_alt = f'{name}, {oem}' if exact_img and oem else name if exact_img else p['name'] + ': иллюстрация раздела'
+        photo_note = '<figcaption class="pnote">Фото раздела, не конкретной позиции</figcaption>' if img and not exact_img else ''
+        fig = (f'<figure class="pph"><img src="{asset(k, img)}" alt="{e(photo_alt)}" fetchpriority="high">{photo_note}</figure>' if img else '')
         body = f"""<section class="ph wrap prod" {data}>
 <div class="pgrid">{fig}<div class="pinfo">
 <h1>{e(name)} для {e(forli)}</h1>
 {f'<p class="poem">OEM <code>{e(oem)}</code></p>' if oem else ''}
 {f'<p class="pprice">{rub(price)}</p>' if price else ''}
-<p class="pfit" data-fitm="{rm}">Подходит: {e(forli)}</p>
+<p class="pfit" data-fitm="{rm}">{e(fit_label)}</p>
 <div class="btns">{inquiry}<a class="btn sec pa" href="{wa(msg)}" target="_blank" rel="noopener" data-add>В корзину</a></div>
 {f'<p class="pnote"><a class="more-link" href="{wa(install_msg)}" target="_blank" rel="noopener" data-wa-goal="whatsapp_product">Купить с установкой на VibroTest {ICON_ARROW}</a></p>' if s['install'] != 'partner' else ''}
 <p class="pnote">Совместимость сверим по VIN.</p>
 </div></div></section>
 <section class="wrap art" style="padding-top:8px">
+{product_fit(k, r, p)}
 <h2>Где купить в Алматы</h2><p>{e(answer)}</p>
 <table class="spec"><tbody>{spec_html}</tbody></table>
 <h2>Когда менять</h2><ul class="sym">{''.join('<li>' + e(x) + '</li>' for x in p['sym'][:4])}</ul>
@@ -460,7 +577,7 @@ for p in C.PARTS:
                    "description": f'{name} для Li Auto (Lixiang){(" " + ml) if ml else ""}{(", номер " + oem) if oem else ""}. Подбор по VIN и замена в Алматы.',
                    "category": p['name'], **({"mpn": oem, "sku": oem} if oem else {}),
                    **({"brand": {"@type": "Brand", "name": "Li Auto"}} if maker else {}),
-                   **({"image": DOMAIN + '/' + img} if img else {}),
+                   **({"image": DOMAIN + '/' + exact_img} if exact_img else {}),
                    **({"offers": {"@type": "Offer", "url": canon(k), "price": price, "priceCurrency": "KZT", "seller": {"@id": DOMAIN + "/#store"}, "areaServed": {"@type": "City", "name": "Алматы"}}} if price else {})}
         bar = f'<div class="sbar">{inquiry}</div>'
         title = f'{name} для {forli} (Lixiang) купить в Алматы{(" · " + oem) if oem else ""}'
@@ -507,6 +624,7 @@ for mm in C.MODELS:
 <section class="s wrap" style="padding-top:48px"><h2 class="h2">Что ищете?</h2><div class="tiles">{tiles}</div></section>
 <section class="s wrap" style="padding-top:64px"><h2 class="h2">Быстро найти</h2><div class="chips big">{chips}</div></section>
 {kitblock}
+<section class="wrap art">{category_facts(k, all_group_links, model=m, title="Запчасти для Li L" + m + " по разделам")}</section>
 <section class="s wrap" style="padding-top:64px"><h2 class="h2">Другие модели</h2><div class="chips">{others}</div></section>
 {srcs}
 {cta(k, m=m)}
@@ -540,13 +658,26 @@ for (m, sl), rr in MP.items():
     short = (f'{nm} для Li L{m} (Lixiang L{m}) в Lixiangshop.kz, Алматы: {n} {plural(n, "позиция", "позиции", "позиций")}'
              + (f', номера {", ".join(nums[:4])}' if nums else '') + f'. Номер сверяем по VIN, {where}. Цену подскажет менеджер в WhatsApp.')
     if only and len(only) == n: fit = f'У нас в каталоге эти позиции числятся только для L{m}. Совместимость с другими моделями и версиями сверяем по номеру OEM и VIN.'
-    elif shared: fit = f'Часть позиций общая с {", ".join("L" + x for x in shared)}, часть своя. Какая стоит на вашей машине, сверим по VIN.'
+    elif shared:
+        others_named = ", ".join("L" + x for x in shared)
+        shared_count = n - len(only)
+        if only:
+            fit = f'В каталоге для L{m}: {len(only)} из {n} позиций указаны только для этой модели, ещё {shared_count} пересекаются с {others_named}. Точный номер сверяем по VIN.'
+        else:
+            fit = f'У каждой позиции из этого списка в каталоге указана ещё хотя бы одна модель ({others_named}). Сверяйте номер конкретной детали, а не только модель.'
     else: fit = f'Сверим по VIN: у разных лет выпуска L{m} номера могут отличаться.'
     faq = [(f'Где купить {low} на Li L{m} в Алматы?', f'В Lixiangshop.kz, независимом магазине запчастей для Li в Алматы. Номер сверяем по VIN, {where}. Напишите в WhatsApp, менеджер назовёт цену.'),
            (f'{nm} для Li L{m}: какой номер OEM?', ('; '.join(f'{DATA[r][1]}: {DATA[r][3]}' for r in rr if DATA[r][3]) + '.') if nums else 'Подбираем по VIN.'),
            (f'{"Подходят" if nm.split()[0][-1] in "иые" else "Подходит"} ли {low} от других моделей Li на L{m}?', fit)]
     faq_html = ''.join(f'<details><summary>{e(q)}</summary><p>{e(a)}</p></details>' for q, a in faq)
-    others = ''.join(f'<a href="{href(k, "modeli/li-l" + x + "/" + sl)}">Li L{x}</a>' for x in MOD if x != m and (x, sl) in MP)
+    other_models = {}
+    for x in MOD:
+        if x != m and (x, sl) in MP:
+            target = 'modeli/li-l' + x + '/' + sl
+            dest = FILTER_ALIASES.get(target, target)
+            if dest != FILTER_ALIASES.get(k, k):
+                other_models.setdefault(dest, []).append(x)
+    others = ''.join(f'<a href="{href(k, dest)}">Li {e(mlabel(mods))}</a>' for dest, mods in other_models.items())
     more = ''.join(f'<a href="{href(k, "modeli/li-l" + m + "/" + y)}">{e(PART[y]["short"])}</a>' for y in POPULAR if y != sl and (m, y) in MP)
     askmsg = f'Здравствуйте! Нужно: {low} для Li L{m}. VIN: '
     bar = f'<div class="sbar"><a class="btn pri" href="{wa(askmsg)}" target="_blank" rel="noopener" data-wa-goal="whatsapp_vin">{ICON_WA}Подобрать по VIN</a></div>'
@@ -555,6 +686,7 @@ for (m, sl), rr in MP.items():
 <section class="wrap art" style="padding-top:28px">
 <h2>{e(nm)} на L{m}</h2><ul class="prow">{rows}</ul>
 <p class="pnote">{NOTE_PRICE}</p>
+<div class="catalog-facts" data-catalog-facts><h2>Совместимость с другими Li</h2><p>{e(fit)}</p></div>
 <h2>Когда менять</h2><ul class="sym">{''.join('<li>' + e(x) + '</li>' for x in p['sym'])}</ul>
 <h2>Проверка и замена</h2><p>{e(p['check'])}</p>
 <h2>Вопросы</h2><div class="faqh">{faq_html}</div>
@@ -571,6 +703,8 @@ for (m, sl), rr in MP.items():
     pages[k] = layout(k, title, desc, body, crumbs=[('katalog', 'Каталог'), ('modeli/li-l' + m, 'Li L' + m), (k, nm)], ld=ld, bar=bar)
 
 def art_parts(k, a):
+    if a['slug'] == 'obshchie-zapchasti-li-l6-l7-l8-l9':
+        return ''  # the article has its own exact compatibility table
     slugs = []
     for sl in re.findall(r'\[\[([a-z0-9-]+)', json.dumps(a['body'], ensure_ascii=False)):
         if sl not in slugs and any(q['slug'] == sl for q in C.PARTS): slugs.append(sl)
@@ -579,7 +713,9 @@ def art_parts(k, a):
     for sl in slugs:
         q = [x for x in C.PARTS if x['slug'] == sl][0]; n = len(q['rows'])
         rows += f'<li><a href="{href(k, "zapchasti/" + sl)}"><span>{e(q["name"])}</span><small>{mlabel(models_of(q["rows"]))} · {n} {plural(n, "номер", "номера", "номеров")}</small></a></li>'
-    return '<h2>Детали из статьи</h2><ul class="plist">' + rows + '</ul>'
+    if a['slug'] == 'podbor-zapchastey-li-po-vin':
+        return '<h2>Детали из статьи</h2><ul class="plist">' + rows + '</ul>'
+    return category_facts(k, category_links([PART[sl] for sl in slugs]), title="Детали из статьи: разделы и номера OEM")
 
 # ---------- poleznoe
 k = 'poleznoe'
@@ -594,6 +730,29 @@ for a in C.ARTICLES:
         elif t == 'h2': out += '<h2>' + e(v) + '</h2>'
         elif t == 'ul': out += '<ul class="sym">' + ''.join('<li>' + links_md(k, x) + '</li>' for x in v) + '</ul>'
         elif t == 'table': out += '<table class="spec"><tbody>' + ''.join('<tr><th>%s</th><td>%s</td></tr>' % (e(x), e(y)) for x, y in v) + '</tbody></table>'
+        elif t == 'compatibility_table':
+            counts = [r for r in v if r in ROWPART and DATA[r][2] and DATA[r][3]]
+            out += ('<section class="catalog-facts" data-catalog-facts><h2>Примеры по номерам OEM</h2>'
+                    '<table class="spec"><thead><tr><th scope="col">Деталь</th><th scope="col">Номер OEM</th>'
+                    '<th scope="col">Модели по каталогу</th></tr></thead><tbody>')
+            for row in counts:
+                _, name, models, code = DATA[row]
+                out += (f'<tr><th scope="row"><a href="{href(k, pkey(row))}">{e(name)}</a></th>'
+                        f'<td><code>{e(code)}</code></td><td>{e(mlabel(list(models)))}</td></tr>')
+            out += '</tbody></table></section>'
+        elif t == 'catalog_counts':
+            counts = {}
+            for r in ROWPART:
+                models = ''.join(sorted(set(DATA[r][2])))
+                counts[models] = counts.get(models, 0) + 1
+            groups = [(mlabel(list(g)), counts.get(g, 0)) for g in ('6789', '789', '89', '67')]
+            groups += [('Только L' + m, counts.get(m, 0)) for m in MOD]
+            groups += [('Другие сочетания', sum(n for g, n in counts.items() if g and len(g) > 1 and g not in ('6789','789','89','67'))),
+                       ('Модель уточняется по VIN', counts.get('', 0))]
+            out += '<p>В срезе каталога: ' + str(len(ROWPART)) + ' позиций. Каждая строка ниже учитывается в одной группе.</p>'
+            out += '<table class="spec"><thead><tr><th scope="col">Модели</th><th scope="col">Позиций в каталоге</th></tr></thead><tbody>'
+            out += ''.join(f'<tr><th scope="row">{e(label)}</th><td>{n}</td></tr>' for label,n in groups if n)
+            out += '</tbody></table>'
         elif t == 'parts_table':
             out += '<table class="spec"><tbody>'
             for row, note in v:
@@ -710,7 +869,7 @@ shutil.copytree(os.path.join(HERE, 'img-base'), os.path.join(OUT, 'img'))
 if os.path.isdir(os.path.join(HERE, 'pimg')): shutil.copytree(os.path.join(HERE, 'pimg'), os.path.join(OUT, 'img', 'p'))
 for f in glob.glob(os.path.join(HERE, 'img-parts', '*.webp')) + glob.glob(os.path.join(HERE, 'img-cars', '*.webp')) + glob.glob(os.path.join(HERE, 'photos', '*.webp')): shutil.copy(f, os.path.join(OUT, 'img'))
 if MODE == 'deploy':
-    open(os.path.join(OUT, 'sitemap.xml'), 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join('<url><loc>%s</loc></url>\n' % canon(k) for k in pages) + '</urlset>\n')
+    open(os.path.join(OUT, 'sitemap.xml'), 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join('<url><loc>%s</loc></url>\n' % canon(k) for k in pages if k not in FILTER_ALIASES) + '</urlset>\n')
     open(os.path.join(OUT, '.htaccess'), 'w').write('ErrorDocument 404 /404.html\nDirectoryIndex index.html\nAddType application/manifest+json .webmanifest\nAddType font/woff2 .woff2\n<IfModule mod_headers.c>\n  <FilesMatch "\\.(webp|png|jpg|ico|woff2)$">\n    Header set Cache-Control "public, max-age=604800"\n  </FilesMatch>\n</IfModule>\n')
     open(os.path.join(OUT, 'e864aec0b98bbd3f6b2ffc80e169086f.txt'), 'w').write('e864aec0b98bbd3f6b2ffc80e169086f')  # IndexNow key (Bing, Yandex): tools/indexnow.py
     open(os.path.join(OUT, 'robots.txt'), 'w').write('User-agent: *\nAllow: /\n\n# AI search and assistants: allowed, the site wants to be cited\nUser-agent: GPTBot\nUser-agent: OAI-SearchBot\nUser-agent: ChatGPT-User\nUser-agent: ClaudeBot\nUser-agent: Claude-SearchBot\nUser-agent: Claude-User\nUser-agent: PerplexityBot\nUser-agent: Perplexity-User\nUser-agent: Google-Extended\nUser-agent: Applebot-Extended\nAllow: /\n\nSitemap: %s/sitemap.xml\n' % DOMAIN)
@@ -721,7 +880,7 @@ L = ['# Lixiangshop.kz', '', '> Независимый магазин запча
      '## Разделы', '- [Каталог](%s): %d позиций' % (canon('katalog'), NPOS)] + ['- [%s](%s)' % (x['name'], canon('katalog/' + x['slug'])) for x in C.SYSTEMS] + \
     ['', '## Товары'] + ['- [%s для Li%s%s](%s)' % (DATA[r][1], (' ' + mlabel(list(DATA[r][2]))) if DATA[r][2] else '', (', ' + DATA[r][3]) if DATA[r][3] else '', canon(pkey(r))) for p in C.PARTS for r in p['rows']] + \
     ['', '## Модели'] + ['- [Запчасти для Li L%s](%s)' % (m, canon('modeli/li-l' + m)) for m in MOD] + \
-    ['- [%s для Li L%s](%s)' % (PART[sl]['name'], m, canon('modeli/li-l' + m + '/' + sl)) for (m, sl) in MP] + \
+    ['- [%s для Li L%s](%s)' % (PART[sl]['name'], m, canon('modeli/li-l' + m + '/' + sl)) for (m, sl) in MP if 'modeli/li-l' + m + '/' + sl not in FILTER_ALIASES] + \
     ['', '## Полезное'] + ['- [%s](%s): %s' % (a['title'], canon('poleznoe/' + a['slug']), a['desc']) for a in C.ARTICLES] + \
     ['', '## Сервис', '- [Проверка и замена на VibroTest](%s)' % canon('zamena'), '- [Контакты](%s)' % canon('kontakty'), '- [Политика данных](%s)' % canon('privacy')]
 open(os.path.join(OUT, 'llms.txt'), 'w').write('\n'.join(L) + '\n')
