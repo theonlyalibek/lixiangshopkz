@@ -202,6 +202,7 @@ def layout(key, title, desc, body, crumbs=None, ld=None, home=False, og_img='img
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+{'''<meta name="business-profile-verification" content="GM1vz1Gu4Q84XajCAaF1byp9JEvz2U-19N0f6ceb10s">''' if key == 'index' and MODE == 'deploy' else ''}
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0b0d">
 <title>{e(title)}</title>
